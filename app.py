@@ -1,7 +1,7 @@
 """Flask API for the phishing URL classifier.
 
 Run locally:
-    pip install flask flask-cors gunicorn pandas scikit-learn numpy
+    pip install flask gunicorn pandas scikit-learn numpy
     python app.py                      # http://127.0.0.1:5000
 
 Environment variables (all optional):
@@ -18,7 +18,6 @@ import pickle
 from pathlib import Path
 
 from flask import Flask, jsonify, request
-from flask_cors import CORS
 
 from src.data import load_training_data
 from src.models import train_models, predict_url
@@ -29,7 +28,18 @@ ALLOWED_ORIGINS = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "*").spl
 MAX_URL_LENGTH = 2048
 
 app = Flask(__name__)
-CORS(app, resources={r"/api/*": {"origins": ALLOWED_ORIGINS}})
+
+
+@app.after_request
+def add_cors_headers(response):
+    """Allow the GitHub Pages frontend to call this API (no flask-cors needed)."""
+    origin = request.headers.get("Origin")
+    if origin and ("*" in ALLOWED_ORIGINS or origin.lower() in [o.lower() for o in ALLOWED_ORIGINS]):
+        response.headers["Access-Control-Allow-Origin"] = "*" if "*" in ALLOWED_ORIGINS else origin
+        response.headers["Vary"] = "Origin"
+        response.headers["Access-Control-Allow-Headers"] = "Content-Type"
+        response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+    return response
 
 
 def load_or_train_models():
