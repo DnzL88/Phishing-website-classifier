@@ -262,7 +262,7 @@
    (for example "https://phishing-api.onrender.com"), with no trailing slash.
    You can also override it at runtime with  ?api=https://your-api-host
    ------------------------------------------------------------------ */
-const DEFAULT_API_BASE = "http://127.0.0.1:5000";
+const DEFAULT_API_BASE = "https://DnzL88.pythonanywhere.com";
 const API_BASE = (new URLSearchParams(location.search).get("api") || DEFAULT_API_BASE).replace(/\/+$/, "");
 
 /* Must match SPECIAL_CHARS in src/features.py */
