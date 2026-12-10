@@ -1,44 +1,76 @@
-"""Simple Streamlit interface for checking a URL."""
+"""Flask API for the phishing URL classifier.
+
+Run locally:
+    pip install flask flask-cors gunicorn pandas scikit-learn numpy
+    python app.py                      # http://127.0.0.1:5000
+
+Environment variables (all optional):
+    TRAIN_CSV        path to the training CSV with 'url' and 'type' columns
+                     (default: data/phishing_data.csv)
+    MODEL_PATH       where trained models are cached (default: outputs/models.pkl)
+    ALLOWED_ORIGINS  comma-separated origins allowed by CORS. Set this to your
+                     GitHub Pages origin in production, e.g.
+                     https://<username>.github.io  (default: *)
+    PORT             port to listen on (default: 5000)
+"""
+import os
+import pickle
 from pathlib import Path
-import joblib
-import streamlit as st
-from src.models import predict_url
 
-MODEL_PATH = Path(__file__).resolve().parent / "models" / "phishing_models.joblib"
+from flask import Flask, jsonify, request
+from flask_cors import CORS
 
-st.set_page_config(page_title="Phishing URL Detector", page_icon="🛡️")
-st.title("🛡️ Phishing URL Detector")
-st.write("Enter a URL to receive predictions from the project's two trained classifiers.")
+from src.data import load_training_data
+from src.models import train_models, predict_url
 
-@st.cache_resource
-def load_models():
-    if not MODEL_PATH.exists():
-        return None
-    return joblib.load(MODEL_PATH)
+TRAIN_CSV = os.environ.get("TRAIN_CSV", "data/phishing_data.csv")
+MODEL_PATH = Path(os.environ.get("MODEL_PATH", "outputs/models.pkl"))
+ALLOWED_ORIGINS = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "*").split(",")]
+MAX_URL_LENGTH = 2048
 
-models = load_models()
-if models is None:
-    st.warning("The trained model file is missing. Run `python train.py` first.")
-else:
-    url = st.text_input("Website URL", placeholder="https://example.com")
-    if st.button("Check URL", type="primary"):
-        if not url.strip():
-            st.error("Please enter a URL.")
-        elif not url.strip().lower().startswith(("http://", "https://")):
-            st.error("Please include http:// or https:// at the start of the URL.")
-        else:
-            result = predict_url(url.strip(), models)
-            st.subheader("Prediction")
-            cols = st.columns(2)
-            for col, (model_name, prediction) in zip(cols, [
-                ("Naive Bayes", result["naive_bayes"]),
-                ("Logistic Regression", result["logistic_regression"]),
-            ]):
-                with col:
-                    if prediction == "phishing":
-                        st.error(f"{model_name}: Potentially phishing")
-                    else:
-                        st.success(f"{model_name}: Likely legitimate")
-            st.caption("This is an educational classifier, not a security guarantee. Do not enter passwords or sensitive information on a site based only on this result.")
-            with st.expander("Extracted URL features"):
-                st.json(result["features"])
+app = Flask(__name__)
+CORS(app, resources={r"/api/*": {"origins": ALLOWED_ORIGINS}})
+
+
+def load_or_train_models():
+    """Load cached models, or train them from TRAIN_CSV and cache the result."""
+    if MODEL_PATH.exists():
+        with open(MODEL_PATH, "rb") as f:
+            return pickle.load(f)
+    X, y = load_training_data(TRAIN_CSV)
+    models = train_models(X, y)
+    MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
+    with open(MODEL_PATH, "wb") as f:
+        pickle.dump(models, f)
+    return models
+
+
+MODELS = load_or_train_models()
+
+
+@app.get("/api/health")
+def health():
+    return jsonify({"status": "ok"})
+
+
+@app.post("/api/predict")
+def predict():
+    payload = request.get_json(silent=True) or {}
+    url = str(payload.get("url", "")).strip()
+
+    if not url:
+        return jsonify({"error": "Enter a URL to check."}), 400
+    if len(url) > MAX_URL_LENGTH:
+        return jsonify({"error": f"URL is too long (max {MAX_URL_LENGTH} characters)."}), 400
+
+    result = predict_url(url, MODELS)
+    return jsonify({
+        "url": url,
+        "naive_bayes": str(result["naive_bayes"]),
+        "logistic_regression": str(result["logistic_regression"]),
+        "features": {k: int(v) for k, v in result["features"].items()},
+    })
+
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)), debug=False)

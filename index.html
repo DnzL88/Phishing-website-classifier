@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phishing URL Checker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #eef2f6;
+    --surface: #ffffff;
+    --ink: #14213d;
+    --ink-soft: #4a5568;
+    --line: #cfd8e3;
+    --safe: #1f7a5c;
+    --safe-bg: #e2f3ec;
+    --danger: #c8372d;
+    --danger-bg: #fbe7e5;
+    --warn: #8a5a00;
+    --warn-bg: #fdf1d3;
+    --dot: #2b59c3;
+    --slash: #1f7a5c;
+    --special: #c8372d;
+    --focus: #2b59c3;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #0f1726;
+      --surface: #172238;
+      --ink: #e8edf5;
+      --ink-soft: #a3b0c4;
+      --line: #2c3a55;
+      --safe: #5fcfa5;
+      --safe-bg: #123428;
+      --danger: #ff8077;
+      --danger-bg: #3d1a1a;
+      --warn: #f2c86b;
+      --warn-bg: #3a2e10;
+      --dot: #7aa2ff;
+      --slash: #5fcfa5;
+      --special: #ff8077;
+      --focus: #7aa2ff;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "Figtree", system-ui, sans-serif;
+    font-size: 17px;
+    line-height: 1.55;
+  }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  main { max-width: 860px; margin: 0 auto; padding: 56px 24px 72px; }
+
+  h1 {
+    font-family: "Bricolage Grotesque", sans-serif;
+    font-weight: 700;
+    font-size: clamp(2.2rem, 6vw, 3.6rem);
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    margin: 0 0 14px;
+    max-width: 16ch;
+  }
+  .lede { color: var(--ink-soft); max-width: 56ch; margin: 0 0 36px; }
+  h2 {
+    font-family: "Bricolage Grotesque", sans-serif;
+    font-weight: 500;
+    font-size: 1.4rem;
+    margin: 0 0 12px;
+  }
+
+  /* ---------- URL input with live anatomy ---------- */
+  .checker { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
+  label.field-label { display: block; font-weight: 600; margin-bottom: 8px; }
+  .input-row { display: flex; gap: 10px; flex-wrap: wrap; }
+  #url-input {
+    flex: 1 1 320px;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 1rem;
+    padding: 14px 16px;
+    color: var(--ink);
+    background: var(--paper);
+    border: 1.5px solid var(--line);
+    border-radius: 10px;
+  }
+  #url-input::placeholder { color: var(--ink-soft); opacity: .7; }
+  button {
+    font-family: inherit;
+    font-weight: 600;
+    font-size: 1rem;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+  #check-btn {
+    background: var(--ink);
+    color: var(--paper);
+    border: none;
+    padding: 14px 26px;
+  }
+  #check-btn:disabled { opacity: .55; cursor: progress; }
+
+  .anatomy {
+    margin-top: 16px;
+    padding: 14px 16px;
+    min-height: 56px;
+    border: 1px dashed var(--line);
+    border-radius: 10px;
+    font-family: "JetBrains Mono", monospace;
+    font-size: .95rem;
+    word-break: break-all;
+    line-height: 1.8;
+  }
+  .anatomy .placeholder { color: var(--ink-soft); font-family: "Figtree", sans-serif; }
+  .anatomy .c-dot { color: var(--dot); font-weight: 500; background: color-mix(in srgb, var(--dot) 14%, transparent); border-radius: 3px; padding: 0 2px; }
+  .anatomy .c-slash { color: var(--slash); font-weight: 500; background: color-mix(in srgb, var(--slash) 14%, transparent); border-radius: 3px; padding: 0 2px; }
+  .anatomy .c-special { color: var(--special); font-weight: 500; background: color-mix(in srgb, var(--special) 14%, transparent); border-radius: 3px; padding: 0 2px; }
+
+  .counts { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 12px; font-size: .95rem; color: var(--ink-soft); }
+  .counts b { color: var(--ink); font-family: "JetBrains Mono", monospace; font-weight: 500; }
+  .key { display: inline-block; width: .8em; height: .8em; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+
+  .samples { margin-top: 18px; font-size: .95rem; color: var(--ink-soft); }
+  .samples button {
+    background: transparent;
+    color: var(--ink);
+    border: 1px solid var(--line);
+    padding: 6px 12px;
+    font-size: .9rem;
+    font-weight: 500;
+    margin: 4px 6px 0 0;
+  }
+  .samples button:hover { border-color: var(--ink); }
+
+  /* ---------- Result ---------- */
+  #result { margin-top: 28px; }
+  #result[hidden] { display: none; }
+  .verdict { border-radius: 14px; padding: 22px 24px; border: 1.5px solid; }
+  .verdict.phishing { background: var(--danger-bg); border-color: var(--danger); }
+  .verdict.legitimate { background: var(--safe-bg); border-color: var(--safe); }
+  .verdict.mixed { background: var(--warn-bg); border-color: var(--warn); }
+  .verdict h2 { font-size: 1.7rem; margin-bottom: 4px; }
+  .verdict.phishing h2 { color: var(--danger); }
+  .verdict.legitimate h2 { color: var(--safe); }
+  .verdict.mixed h2 { color: var(--warn); }
+  .verdict p { margin: 0; }
+
+  .models { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 14px; }
+  .model {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 16px 18px;
+  }
+  .model .name { color: var(--ink-soft); font-size: .95rem; }
+  .model .label { font-family: "Bricolage Grotesque", sans-serif; font-size: 1.35rem; font-weight: 700; }
+  .model .label.phishing { color: var(--danger); }
+  .model .label.legitimate { color: var(--safe); }
+
+  table.features { width: 100%; border-collapse: collapse; margin-top: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  table.features th, table.features td { text-align: left; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: .95rem; }
+  table.features th { font-weight: 500; color: var(--ink-soft); }
+  table.features td { font-family: "JetBrains Mono", monospace; text-align: right; }
+  table.features tr:last-child th, table.features tr:last-child td { border-bottom: none; }
+  caption { text-align: left; font-weight: 600; padding: 0 0 8px; caption-side: top; }
+
+  .error { margin-top: 20px; padding: 14px 18px; background: var(--danger-bg); border: 1px solid var(--danger); border-radius: 10px; color: var(--danger); }
+  .error[hidden] { display: none; }
+
+  /* ---------- Performance + about ---------- */
+  section.block { margin-top: 56px; }
+  .perf { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .perf th, .perf td { padding: 11px 16px; text-align: right; border-bottom: 1px solid var(--line); font-size: .95rem; }
+  .perf th:first-child, .perf td:first-child { text-align: left; }
+  .perf thead th { color: var(--ink-soft); font-weight: 500; }
+  .perf td { font-family: "JetBrains Mono", monospace; }
+  .perf tr:last-child td { border-bottom: none; }
+  .note { color: var(--ink-soft); max-width: 66ch; margin-top: 14px; }
+
+  .status { display: flex; align-items: center; gap: 8px; margin-top: 40px; font-size: .9rem; color: var(--ink-soft); }
+  .status i { width: 9px; height: 9px; border-radius: 50%; background: var(--line); display: inline-block; }
+  .status.ok i { background: var(--safe); }
+  .status.down i { background: var(--danger); }
+
+  @media (prefers-reduced-motion: no-preference) {
+    #result .verdict { animation: settle .25s ease-out; }
+    @keyframes settle { from { transform: translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Is this link safe to open?</h1>
+  <p class="lede">Paste a web address and two models, Naive Bayes and Logistic Regression, will tell you whether it looks like phishing. The check uses only the shape of the URL, so nothing is visited.</p>
+
+  <div class="checker">
+    <label class="field-label" for="url-input">Web address</label>
+    <div class="input-row">
+      <input id="url-input" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://example.com/login">
+      <button id="check-btn" type="button">Check URL</button>
+    </div>
+
+    <div class="anatomy" id="anatomy" aria-live="polite"><span class="placeholder">Characters the models count will be highlighted here as you type.</span></div>
+    <div class="counts" id="counts">
+      <span><span class="key" style="background:var(--dot)"></span>Dots <b id="c-dots">0</b></span>
+      <span><span class="key" style="background:var(--slash)"></span>Slashes <b id="c-slashes">0</b></span>
+      <span><span class="key" style="background:var(--special)"></span>Special characters <b id="c-special">0</b></span>
+      <span>Length <b id="c-length">0</b></span>
+    </div>
+
+    <div class="samples">
+      Try an example:
+      <button type="button" data-url="https://www.wikipedia.org/">Simple homepage</button>
+      <button type="button" data-url="http://secure-login.account-verify.example-bank.com.update-info.xyz/signin?id=1@2#confirm">Long, dotted link</button>
+    </div>
+  </div>
+
+  <div class="error" id="error" role="alert" hidden></div>
+
+  <div id="result" hidden aria-live="polite">
+    <div class="verdict" id="verdict">
+      <h2 id="verdict-title"></h2>
+      <p id="verdict-text"></p>
+    </div>
+    <div class="models">
+      <div class="model"><div class="name">Naive Bayes</div><div class="label" id="nb-label"></div></div>
+      <div class="model"><div class="name">Logistic Regression</div><div class="label" id="lr-label"></div></div>
+    </div>
+    <table class="features">
+      <caption>What the models measured</caption>
+      <tbody id="feature-rows"></tbody>
+    </table>
+  </div>
+
+  <section class="block">
+    <h2>How well does it work?</h2>
+    <table class="perf">
+      <thead>
+        <tr><th>Test</th><th>Model</th><th>Accuracy</th><th>Precision</th><th>Recall</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Balanced (1,000 + 1,000)</td><td>Naive Bayes</td><td>97.8%</td><td>100%</td><td>95.5%</td></tr>
+        <tr><td>Balanced (1,000 + 1,000)</td><td>Logistic Regression</td><td>97.1%</td><td>100%</td><td>94.1%</td></tr>
+        <tr><td>Phishing only (5,000)</td><td>Naive Bayes</td><td>28.6%</td><td>100%</td><td>28.6%</td></tr>
+        <tr><td>Phishing only (5,000)</td><td>Logistic Regression</td><td>17.4%</td><td>100%</td><td>17.4%</td></tr>
+      </tbody>
+    </table>
+    <p class="note">The models look at five things: whether the link uses HTTPS, its length, and how many dots, slashes and special characters it has. They score well on the balanced test set but caught far fewer phishing links in the separate phishing-only set. Treat a "legitimate" result as a weak signal, and never as proof a link is safe.</p>
+  </section>
+
+  <div class="status" id="status"><i></i><span id="status-text">Checking connection to the API…</span></div>
+</main>
+
+<script>
+/* ------------------------------------------------------------------
+   CONFIGURATION
+   Set API_BASE to the public address of your deployed app.py
+   (for example "https://phishing-api.onrender.com"), with no trailing slash.
+   You can also override it at runtime with  ?api=https://your-api-host
+   ------------------------------------------------------------------ */
+const DEFAULT_API_BASE = "http://127.0.0.1:5000";
+const API_BASE = (new URLSearchParams(location.search).get("api") || DEFAULT_API_BASE).replace(/\/+$/, "");
+
+/* Must match SPECIAL_CHARS in src/features.py */
+const SPECIAL_CHARS = "!@#$%^&*_-;':";
+
+const $ = (id) => document.getElementById(id);
+const input = $("url-input");
+const btn = $("check-btn");
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+/* ---------- Live anatomy of the URL ---------- */
+function updateAnatomy() {
+  const url = input.value.trim();
+  let dots = 0, slashes = 0, special = 0, html = "";
+  for (const ch of url) {
+    const safe = escapeHtml(ch);
+    if (ch === ".") { dots++; html += `<span class="c-dot">${safe}</span>`; }
+    else if (ch === "/") { slashes++; html += `<span class="c-slash">${safe}</span>`; }
+    else if (SPECIAL_CHARS.includes(ch)) { special++; html += `<span class="c-special">${safe}</span>`; }
+    else html += safe;
+  }
+  $("anatomy").innerHTML = html || '<span class="placeholder">Characters the models count will be highlighted here as you type.</span>';
+  $("c-dots").textContent = dots;
+  $("c-slashes").textContent = slashes;
+  $("c-special").textContent = special;
+  $("c-length").textContent = url.length;
+}
+input.addEventListener("input", updateAnatomy);
+
+/* ---------- Calling app.py ---------- */
+function showError(msg) {
+  const el = $("error");
+  el.textContent = msg;
+  el.hidden = false;
+  $("result").hidden = true;
+}
+
+const FEATURE_LABELS = {
+  https: "Uses HTTPS",
+  url_length: "URL length",
+  num_dots: "Dots",
+  num_special_chars: "Special characters",
+  num_slashes: "Slashes",
+};
+
+function renderResult(data) {
+  const nb = data.naive_bayes, lr = data.logistic_regression;
+  const verdict = $("verdict");
+
+  let kind, title, text;
+  if (nb === "phishing" && lr === "phishing") {
+    kind = "phishing"; title = "Likely phishing";
+    text = "Both models flagged this link. Don't enter passwords or personal details on it.";
+  } else if (nb === "legitimate" && lr === "legitimate") {
+    kind = "legitimate"; title = "Looks legitimate";
+    text = "Neither model flagged this link. That is a weak signal, so still check the domain name before you sign in.";
+  } else {
+    kind = "mixed"; title = "The models disagree";
+    text = "One model flagged this link and the other did not. Treat it with caution.";
+  }
+  verdict.className = "verdict " + kind;
+  $("verdict-title").textContent = title;
+  $("verdict-text").textContent = text;
+
+  for (const [id, val] of [["nb-label", nb], ["lr-label", lr]]) {
+    const el = $(id);
+    el.textContent = val === "phishing" ? "Phishing" : "Legitimate";
+    el.className = "label " + val;
+  }
+
+  const rows = $("feature-rows");
+  rows.innerHTML = "";
+  for (const [key, label] of Object.entries(FEATURE_LABELS)) {
+    const tr = document.createElement("tr");
+    const th = document.createElement("th");
+    th.scope = "row"; th.textContent = label;
+    const td = document.createElement("td");
+    td.textContent = key === "https" ? (data.features[key] ? "Yes" : "No") : data.features[key];
+    tr.append(th, td);
+    rows.append(tr);
+  }
+
+  $("error").hidden = true;
+  $("result").hidden = false;
+}
+
+async function checkUrl() {
+  const url = input.value.trim();
+  if (!url) { showError("Enter a web address to check."); input.focus(); return; }
+
+  btn.disabled = true;
+  btn.textContent = "Checking…";
+  try {
+    const res = await fetch(`${API_BASE}/api/predict`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `The server returned an error (${res.status}).`);
+    renderResult(data);
+  } catch (err) {
+    if (err instanceof TypeError) {
+      showError(`Couldn't reach the API at ${API_BASE}. Make sure app.py is running and that API_BASE in index.html points to it.`);
+    } else {
+      showError(err.message);
+    }
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Check URL";
+  }
+}
+
+btn.addEventListener("click", checkUrl);
+input.addEventListener("keydown", (e) => { if (e.key === "Enter") checkUrl(); });
+
+document.querySelectorAll(".samples button").forEach((b) => {
+  b.addEventListener("click", () => { input.value = b.dataset.url; updateAnatomy(); input.focus(); });
+});
+
+/* ---------- Connection status ---------- */
+(async function checkHealth() {
+  const box = $("status"), text = $("status-text");
+  try {
+    const res = await fetch(`${API_BASE}/api/health`);
+    if (!res.ok) throw new Error();
+    box.className = "status ok";
+    text.textContent = "Connected to the classifier API.";
+  } catch {
+    box.className = "status down";
+    text.textContent = "The classifier API is not reachable right now.";
+  }
+})();
+
+updateAnatomy();
+</script>
+</body>
+</html>
