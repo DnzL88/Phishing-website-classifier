@@ -16,7 +16,7 @@ def load_training_data(path, sample_size=100000):
     dataset = dataset.drop_duplicates(subset=["url"])
 
     # Calculate original class proportions
-    proportions = dataset["type"].value_counts(normalize=True)
+    proportions = dataset["type"].value_counts(normalize=True)  
 
     # Calculate proportional sample sizes
     phishing_count = round(sample_size * proportions["phishing"])
