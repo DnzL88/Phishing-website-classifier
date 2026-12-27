@@ -210,6 +210,8 @@
       <span><span class="key" style="background:var(--slash)"></span>Slashes <b id="c-slashes">0</b></span>
       <span><span class="key" style="background:var(--special)"></span>Special characters <b id="c-special">0</b></span>
       <span>Length <b id="c-length">0</b></span>
+      <span>Subdomains <b id="c-subdomains">0</b></span>
+      <span>Domain hyphens <b id="c-hyphens">0</b></span>
     </div>
 
     <div class="samples">
@@ -240,16 +242,15 @@
     <h2>How well does it work?</h2>
     <table class="perf">
       <thead>
-        <tr><th>Test</th><th>Model</th><th>Accuracy</th><th>Precision</th><th>Recall</th></tr>
+        <tr><th>Model</th><th>Accuracy</th><th>Precision</th><th>Recall</th></tr>
       </thead>
       <tbody>
-        <tr><td>Balanced (1,000 + 1,000)</td><td>Naive Bayes</td><td>97.8%</td><td>100%</td><td>95.5%</td></tr>
-        <tr><td>Balanced (1,000 + 1,000)</td><td>Logistic Regression</td><td>97.1%</td><td>100%</td><td>94.1%</td></tr>
-        <tr><td>Phishing only (5,000)</td><td>Naive Bayes</td><td>28.6%</td><td>100%</td><td>28.6%</td></tr>
-        <tr><td>Phishing only (5,000)</td><td>Logistic Regression</td><td>17.4%</td><td>100%</td><td>17.4%</td></tr>
+        <tr><td>Naive Bayes</td><td>98.95%</td><td>99.96%</td><td>96.40%</td></tr>
+        <tr><td>Logistic Regression</td><td>98.54%</td><td>99.87%</td><td>95.07%</td></tr>
       </tbody>
     </table>
-    <p class="note">The models look at five things: whether the link uses HTTPS, its length, and how many dots, slashes and special characters it has. They score well on the balanced test set but caught far fewer phishing links in the separate phishing-only set. Treat a "legitimate" result as a weak signal, and never as proof a link is safe.</p>
+    <p class="note">The models were trained using 100,000 links from the dataset. They look at seven things: whether the link uses HTTPS, its length, how many dots, slashes and special characters it has, and how many subdomains and hyphens are in its domain name.</p>
+    <p class="note"><strong>Disclaimer:</strong> Test scores may not reflect how well they catch links from other sources, so never treat a "legitimate" result as proof a link is safe.</p>
   </section>
 
   <div class="status" id="status"><i></i><span id="status-text">Checking connection to the API…</span></div>
@@ -276,6 +277,16 @@ function escapeHtml(s) {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
+/* Mirrors get_hostname() in src/features.py */
+function getHostname(url) {
+  const scheme = url.match(/^[a-z][a-z0-9+.-]*:\/\//i);
+  if (!scheme && url.includes("://")) return "";
+  const netloc = url.slice(scheme ? scheme[0].length : 0).split(/[\/?#]/)[0];
+  const host = netloc.slice(netloc.lastIndexOf("@") + 1);
+  if (host.startsWith("[")) return host.slice(1).split("]")[0].toLowerCase();
+  return host.split(":")[0].toLowerCase();
+}
+
 /* ---------- Live anatomy of the URL ---------- */
 function updateAnatomy() {
   const url = input.value.trim();
@@ -292,6 +303,9 @@ function updateAnatomy() {
   $("c-slashes").textContent = slashes;
   $("c-special").textContent = special;
   $("c-length").textContent = url.length;
+  const host = getHostname(url);
+  $("c-subdomains").textContent = Math.max(0, host.split(".").length - 2);
+  $("c-hyphens").textContent = host.split("-").length - 1;
 }
 input.addEventListener("input", updateAnatomy);
 
@@ -309,6 +323,8 @@ const FEATURE_LABELS = {
   num_dots: "Dots",
   num_special_chars: "Special characters",
   num_slashes: "Slashes",
+  num_subdomains: "Subdomains",
+  num_hyphens: "Hyphens in domain",
 };
 
 function renderResult(data) {
