@@ -52,13 +52,13 @@ class CategoricalNaiveBayes:
     def predict(self, X):
         return np.array([self.predict_one(row) for _, row in X.iterrows()])
 
-    def train_models(X, y):
+    def train_models(self, X, y):
         nb = CategoricalNaiveBayes().fit(X, y)
         lr = LogisticRegression(random_state=42, max_iter=1000)
         lr.fit(X[FEATURES], y)
         return {"naive_bayes": nb, "logistic_regression": lr}
 
-    def predict_url(url, models):
+    def predict_url(self, url, models):
         X = make_feature_frame([url])
         return {
             "naive_bayes": models["naive_bayes"].predict(X)[0],
