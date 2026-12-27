@@ -1,5 +1,7 @@
 # Phishing URL Classifier
 
+**Project Link:** https://dnzl88.github.io/Phishing-website-classifier/
+
 A website that classifies a URL as **phishing** or **legitimate** using only the text of the URL. It compares two models: a custom categorical Naive Bayes and scikit-learn's Logistic Regression.
 
 - **Frontend:** `index.html`, hosted on GitHub Pages
