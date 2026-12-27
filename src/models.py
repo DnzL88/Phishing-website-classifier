@@ -1,44 +1,36 @@
 """Model implementations used in the project."""
+from bisect import bisect_left
 from collections import defaultdict
 import numpy as np
 from sklearn.linear_model import LogisticRegression
 from .features import make_feature_frame
 
-FEATURES = ["https", "url_length", "num_dots", "num_special_chars", "num_slashes"]
+# Inclusive upper edge of each bin; anything above the last edge gets its own bin.
+# Add one line here for each new feature (the name must match features.py).
+BINS = {
+    "https": [0],
+    "url_length": [19, 50, 70],
+    "num_dots": [1, 4, 7],
+    "num_special_chars": [2, 5, 9],
+    "num_slashes": [2, 4, 6, 9],
+}
+FEATURES = list(BINS)
 
 def _bin_feature(row):
-    length = row["url_length"]
-    dots = row["num_dots"]
-    special = row["num_special_chars"]
-    slashes = row["num_slashes"]
-    return {
-        "https": int(row["https"]),
-        "url_length": "<20" if length < 20 else "20-50" if length <= 50 else "51-70" if length <= 70 else ">70",
-        "num_dots": "<=1" if dots <= 1 else "2-4" if dots <= 4 else "5-7" if dots <= 7 else ">7",
-        "num_special_chars": "<=2" if special <= 2 else "3-5" if special <= 5 else "6-9" if special <= 9 else ">=10",
-        "num_slashes": "<=2" if slashes <= 2 else "3-4" if slashes <= 4 else "5-6" if slashes <= 6 else "7-9" if slashes <= 9 else ">9",
-    }
+    return {f: bisect_left(edges, row[f]) for f, edges in BINS.items()}
 
 class CategoricalNaiveBayes:
     """Laplace-smoothed Naive Bayes over the project's binned URL features."""
-    CATEGORIES = {
-        "https": [0, 1],
-        "url_length": ["<20", "20-50", "51-70", ">70"],
-        "num_dots": ["<=1", "2-4", "5-7", ">7"],
-        "num_special_chars": ["<=2", "3-5", "6-9", ">=10"],
-        "num_slashes": ["<=2", "3-4", "5-6", "7-9", ">9"],
-    }
 
     def fit(self, X, y):
         self.classes_ = ["legitimate", "phishing"]
         self.priors_ = {}
-        self.counts_ = {c: {f: defaultdict(int) for f in self.CATEGORIES} for c in self.classes_}
+        self.counts_ = {c: {f: defaultdict(int) for f in BINS} for c in self.classes_}
         self.class_counts_ = {c: int((y == c).sum()) for c in self.classes_}
         for c in self.classes_:
             self.priors_[c] = self.class_counts_[c] / len(y)
         for (_, row), label in zip(X.iterrows(), y):
-            binned = _bin_feature(row)
-            for feature, value in binned.items():
+            for feature, value in _bin_feature(row).items():
                 self.counts_[label][feature][value] += 1
         return self
 
@@ -49,7 +41,7 @@ class CategoricalNaiveBayes:
             score = np.log(self.priors_[c])
             for feature, value in binned.items():
                 total = self.class_counts_[c]
-                k = len(self.CATEGORIES[feature])
+                k = len(BINS[feature]) + 1
                 count = self.counts_[c][feature][value]
                 score += np.log((count + 1) / (total + k))
             scores[c] = score
