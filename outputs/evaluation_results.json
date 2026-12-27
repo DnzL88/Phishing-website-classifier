@@ -1,64 +1,34 @@
 {
   "naive_bayes": {
-    "balanced_test": {
-      "accuracy": 0.9775,
-      "precision": 1.0,
-      "recall": 0.955,
+    "test": {
+      "accuracy": 0.9895,
+      "precision": 0.9996409980254891,
+      "recall": 0.9639951531936991,
       "confusion_matrix": [
         [
-          1000,
-          0
+          14221,
+          2
         ],
         [
-          45,
-          955
-        ]
-      ]
-    },
-    "phishing_only": {
-      "accuracy": 0.2862,
-      "precision": 1.0,
-      "recall": 0.2862,
-      "confusion_matrix": [
-        [
-          0,
-          0
-        ],
-        [
-          3569,
-          1431
+          208,
+          5569
         ]
       ]
     }
   },
   "logistic_regression": {
-    "balanced_test": {
-      "accuracy": 0.9705,
-      "precision": 1.0,
-      "recall": 0.941,
+    "test": {
+      "accuracy": 0.9854,
+      "precision": 0.9987270412802328,
+      "recall": 0.9506664358663667,
       "confusion_matrix": [
         [
-          1000,
-          0
+          14216,
+          7
         ],
         [
-          59,
-          941
-        ]
-      ]
-    },
-    "phishing_only": {
-      "accuracy": 0.1736,
-      "precision": 1.0,
-      "recall": 0.1736,
-      "confusion_matrix": [
-        [
-          0,
-          0
-        ],
-        [
-          4132,
-          868
+          285,
+          5492
         ]
       ]
     }
