@@ -4,8 +4,8 @@ import json
 import joblib
 import matplotlib.pyplot as plt
 from sklearn.model_selection import train_test_split
-from src.data import load_training_data, load_phishing_only_data
-from src.models import train_models
+from src.data import load_training_data
+from src.models import train_models, FEATURES
 from src.evaluation import evaluate
 
 ROOT = Path(__file__).resolve().parent
@@ -23,21 +23,10 @@ def main():
     )
     models = train_models(X_train, y_train)
 
-    phishing_X, phishing_y = load_phishing_only_data(DATA / "Phishing URLs.csv")
     results = {}
-    predictions = {}
     for name, model in models.items():
-        if name == "naive_bayes":
-            test_pred = model.predict(X_test)
-            phishing_pred = model.predict(phishing_X)
-        else:
-            test_pred = model.predict(X_test)
-            phishing_pred = model.predict(phishing_X)
-        predictions[name] = (test_pred, phishing_pred)
-        results[name] = {
-            "balanced_test": evaluate(y_test, test_pred),
-            "phishing_only": evaluate(phishing_y, phishing_pred),
-        }
+        test_pred = model.predict(X_test[FEATURES])
+        results[name] = {"test": evaluate(y_test, test_pred)}
 
     joblib.dump(models, MODEL_DIR / "phishing_models.joblib")
     (OUTPUT_DIR / "evaluation_results.json").write_text(json.dumps(results, indent=2))
@@ -48,12 +37,12 @@ def main():
     width = 0.35
     x = range(len(metrics))
     for offset, model_name in [(-width/2, "naive_bayes"), (width/2, "logistic_regression")]:
-        vals = [results[model_name]["balanced_test"][m] for m in metrics]
+        vals = [results[model_name]["test"][m] for m in metrics]
         ax.bar([i + offset for i in x], vals, width, label=model_name.replace("_", " ").title())
     ax.set_xticks(list(x), [m.title() for m in metrics])
     ax.set_ylim(0, 1.05)
     ax.set_ylabel("Score")
-    ax.set_title("Model comparison on balanced held-out test set")
+    ax.set_title("Model comparison on held-out test set")
     ax.legend()
     fig.tight_layout()
     fig.savefig(OUTPUT_DIR / "model_comparison.png", dpi=160)
