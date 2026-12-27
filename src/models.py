@@ -13,6 +13,8 @@ BINS = {
     "num_dots": [1, 4, 7],
     "num_special_chars": [2, 5, 9],
     "num_slashes": [2, 4, 6, 9],
+    "num_subdomains": [0, 1, 2],
+    "num_hyphens": [0, 1, 3]
 }
 FEATURES = list(BINS)
 
