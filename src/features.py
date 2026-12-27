@@ -1,6 +1,7 @@
 """URL feature extraction shared by training and prediction."""
 import re
 import pandas as pd
+from urllib.parse import urlparse
 
 SPECIAL_CHARS = "!@#$%^&*_-;':"
 
@@ -22,3 +23,23 @@ def extract_url_features(url: str) -> dict:
 
 def make_feature_frame(urls) -> pd.DataFrame:
     return pd.DataFrame([extract_url_features(url) for url in urls])
+
+def count_subdomains(url):
+    parsed_url = urlparse(
+        url if "://" in url else "//" + url
+    )
+
+    domain = parsed_url.hostname or ""
+
+    parts = domain.split(".")
+
+    return max(0, len(parts) - 2)
+    
+def count_hyphens(url):
+    parsed_url = urlparse(
+        url if "://" in url else "//" + url
+    )
+
+    domain = parsed_url.hostname or ""
+
+    return domain.count("-")
